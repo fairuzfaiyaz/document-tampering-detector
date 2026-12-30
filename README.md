@@ -13,7 +13,7 @@ Finds the parts of an invoice image that look edited, such as a changed date, am
 
 ## Set up on Windows
 
-You need [Python 3.12 or newer](https://www.python.org/downloads/) and an up-to-date NVIDIA driver. In PowerShell:
+You need [Python 3.12, 3.13 or 3.14](https://www.python.org/downloads/) and an up-to-date NVIDIA driver. In PowerShell:
 
 ```powershell
 git clone https://github.com/fairuzfaiyaz/document-tampering-detector
