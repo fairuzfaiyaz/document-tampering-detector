@@ -43,6 +43,10 @@ def _text_boxes(ink):
     return [(x, y, x + w, y + h) for x, y, w, h, _ in st[1:] if 14 <= w <= 330 and 8 <= h <= 80]
 
 
+def _overlap(a, b):
+    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+
+
 def find_duplicates(rgb, min_corr=MIN_CORR, min_score=MIN_SCORE):
     """List of (box, matching box, correlation, score), strongest first."""
     grain, keep, ink, sigma = _grain(rgb)
@@ -67,7 +71,12 @@ def find_duplicates(rgb, min_corr=MIN_CORR, min_score=MIN_SCORE):
         _, best, _, (bx, by) = cv2.minMaxLoc(score)
         if best >= min_score:
             out.append(((x0, y0, x1, y1), (bx, by, bx + w, by + h), float(r[by, bx]), float(best)))
-    return sorted(out, key=lambda d: -d[3])
+    # Copy and source find each other; report each pair once.
+    pairs = []
+    for d in sorted(out, key=lambda d: -d[3]):
+        if not any(_overlap(d[0], p[1]) and _overlap(d[1], p[0]) for p in pairs):
+            pairs.append(d)
+    return pairs
 
 
 def duplicate_mask(rgb, **kw):
