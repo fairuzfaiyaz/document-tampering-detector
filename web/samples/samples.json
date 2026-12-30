@@ -1,0 +1,254 @@
+[
+ {
+  "file": "clean.jpg",
+  "truth": [],
+  "edits": [],
+  "copies": []
+ },
+ {
+  "file": "signature.jpg",
+  "truth": [
+   {
+    "box": [
+     812,
+     489,
+     886,
+     508
+    ],
+    "edit": "erase",
+    "found": true
+   },
+   {
+    "box": [
+     661,
+     695,
+     886,
+     762
+    ],
+    "edit": "retype",
+    "found": true
+   }
+  ],
+  "edits": [
+   {
+    "box": [
+     657,
+     686,
+     902,
+     765
+    ],
+    "score": 0.971
+   },
+   {
+    "box": [
+     811,
+     488,
+     888,
+     511
+    ],
+    "score": 0.957
+   }
+  ],
+  "copies": []
+ },
+ {
+  "file": "retyped.jpg",
+  "truth": [
+   {
+    "box": [
+     487,
+     421,
+     503,
+     440
+    ],
+    "edit": "retype",
+    "found": true
+   },
+   {
+    "box": [
+     92,
+     496,
+     206,
+     521
+    ],
+    "edit": "retype",
+    "found": true
+   }
+  ],
+  "edits": [
+   {
+    "box": [
+     91,
+     496,
+     213,
+     521
+    ],
+    "score": 0.964
+   },
+   {
+    "box": [
+     486,
+     421,
+     504,
+     442
+    ],
+    "score": 0.918
+   }
+  ],
+  "copies": []
+ },
+ {
+  "file": "copied.jpg",
+  "truth": [
+   {
+    "box": [
+     793,
+     341,
+     877,
+     359
+    ],
+    "edit": "copy_move",
+    "found": true
+   },
+   {
+    "box": [
+     783,
+     373,
+     877,
+     391
+    ],
+    "edit": "copy_move",
+    "found": true
+   }
+  ],
+  "edits": [],
+  "copies": [
+   {
+    "a": [
+     784,
+     374,
+     876,
+     392
+    ],
+    "b": [
+     784,
+     406,
+     876,
+     424
+    ],
+    "match": 0.723
+   },
+   {
+    "a": [
+     794,
+     342,
+     876,
+     358
+    ],
+    "b": [
+     794,
+     502,
+     876,
+     518
+    ],
+    "match": 0.916
+   }
+  ]
+ },
+ {
+  "file": "mixed.jpg",
+  "truth": [
+   {
+    "box": [
+     277,
+     189,
+     388,
+     207
+    ],
+    "edit": "copy_move",
+    "found": false
+   },
+   {
+    "box": [
+     62,
+     416,
+     207,
+     435
+    ],
+    "edit": "copy_move",
+    "found": true
+   },
+   {
+    "box": [
+     611,
+     416,
+     695,
+     437
+    ],
+    "edit": "retype",
+    "found": true
+   }
+  ],
+  "edits": [
+   {
+    "box": [
+     610,
+     415,
+     695,
+     441
+    ],
+    "score": 0.963
+   }
+  ],
+  "copies": [
+   {
+    "a": [
+     64,
+     417,
+     206,
+     434
+    ],
+    "b": [
+     64,
+     464,
+     206,
+     481
+    ],
+    "match": 0.884
+   }
+  ]
+ },
+ {
+  "file": "missed.jpg",
+  "truth": [
+   {
+    "box": [
+     797,
+     830,
+     883,
+     850
+    ],
+    "edit": "copy_move",
+    "found": false
+   }
+  ],
+  "edits": [],
+  "copies": []
+ },
+ {
+  "file": "false-alarm.jpg",
+  "truth": [],
+  "edits": [
+   {
+    "box": [
+     871,
+     794,
+     892,
+     816
+    ],
+    "score": 0.738
+   }
+  ],
+  "copies": []
+ }
+]

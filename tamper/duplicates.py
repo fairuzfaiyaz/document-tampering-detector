@@ -11,9 +11,10 @@ import cv2
 import numpy as np
 
 MIN_CORR = 0.35   # lowest grain correlation that counts as a copy
-MIN_SCORE = 9.0   # correlation x sqrt(pixels compared): guards against small lucky matches
+MIN_SCORE = 8.0   # correlation x sqrt(pixels compared): guards against small lucky matches
 MIN_GRAIN = 0.5   # below this the page is too clean to compare
 MIN_PIXELS = 150  # paper pixels needed inside a text box
+PLAY = 6          # pixels of play when two boxes are lined up
 
 
 def _grain(rgb):
@@ -48,33 +49,47 @@ def _overlap(a, b):
 
 
 def find_duplicates(rgb, min_corr=MIN_CORR, min_score=MIN_SCORE):
-    """List of (box, matching box, correlation, score), strongest first."""
+    """List of (box, matching box, correlation, score), strongest first.
+
+    A copy has the same ink as its source, so only text boxes of a similar height are
+    compared, lined up by their left or right edge with a few pixels of play.
+    """
     grain, keep, ink, sigma = _grain(rgb)
     if sigma < MIN_GRAIN:
         return []
     H, W = ink.shape
-    power, out = grain * grain, []
-    match = lambda a, b: cv2.matchTemplate(a, b, cv2.TM_CCORR)
+    boxes = []
     for x0, y0, x1, y1 in _text_boxes(ink):
         x0, y0, x1, y1 = max(0, x0 - 1), max(0, y0 - 1), min(W, x1 + 1), min(H, y1 + 1)
-        t, m = grain[y0:y1, x0:x1], keep[y0:y1, x0:x1]
-        n_paper = m.sum()
-        if n_paper < MIN_PIXELS:
-            continue
-        # Correlation over the pixels that are paper in both places.
-        n = match(keep, m)
-        r = match(grain, t) / np.sqrt(np.maximum(match(power, m) * match(keep, t * t), 1))
-        score = r * np.sqrt(np.maximum(n, 0))
-        h, w = t.shape
-        score[(n < 0.5 * n_paper) | (r < min_corr)] = 0
-        score[max(0, y0 - h):y0 + h, max(0, x0 - w):x0 + w] = 0  # skip the match with itself
-        _, best, _, (bx, by) = cv2.minMaxLoc(score)
-        if best >= min_score:
-            out.append(((x0, y0, x1, y1), (bx, by, bx + w, by + h), float(r[by, bx]), float(best)))
+        if keep[y0:y1, x0:x1].sum() >= MIN_PIXELS:
+            boxes.append((int(x0), int(y0), int(x1), int(y1)))
+    match = lambda a, b: cv2.matchTemplate(a, b, cv2.TM_CCORR)
+    out = []
+    for i, a in enumerate(boxes):
+        w, h = a[2] - a[0], a[3] - a[1]
+        t, m = grain[a[1]:a[3], a[0]:a[2]], keep[a[1]:a[3], a[0]:a[2]]
+        for j, b in enumerate(boxes):
+            if i == j or abs((b[3] - b[1]) - h) > PLAY or w > b[2] - b[0] + PLAY:
+                continue
+            for left in {b[0], b[2] - w}:
+                x0, y0 = max(0, left - PLAY), max(0, b[1] - PLAY)
+                x1, y1 = min(W, left + w + PLAY), min(H, b[1] + h + PLAY)
+                if x1 - x0 < w or y1 - y0 < h:
+                    continue
+                g, k = grain[y0:y1, x0:x1], keep[y0:y1, x0:x1]
+                # Correlation over the pixels that are paper in both places.
+                n = match(k, m)
+                r = match(g, t) / np.sqrt(np.maximum(match(g * g, m) * match(k, t * t), 1))
+                score = r * np.sqrt(np.maximum(n, 0))
+                score[(n < 0.5 * m.sum()) | (r < min_corr)] = 0
+                _, best, _, (bx, by) = cv2.minMaxLoc(score)
+                spot = (x0 + bx, y0 + by, x0 + bx + w, y0 + by + h)
+                if best >= min_score and not _overlap(a, spot):
+                    out.append((a, spot, float(r[by, bx]), float(best)))
     # Copy and source find each other; report each pair once.
     pairs = []
     for d in sorted(out, key=lambda d: -d[3]):
-        if not any(_overlap(d[0], p[1]) and _overlap(d[1], p[0]) for p in pairs):
+        if not any((_overlap(d[0], p[1]) and _overlap(d[1], p[0])) or (_overlap(d[0], p[0]) and _overlap(d[1], p[1])) for p in pairs):
             pairs.append(d)
     return pairs
 

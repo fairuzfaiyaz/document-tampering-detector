@@ -21,7 +21,7 @@ The baselines flag clean pages about as often as tampered ones, so they cannot t
 
 **More data did not help.** The first run used 1,500 pages and scored a Dice of 0.632 and 0.621, which is effectively the same. The reason is one kind of edit: the model finds 49% to 77% of the pixels in retyped, spliced and erased fields, but only 1% to 8% of text copied from the same page. That text has the right font, ink and noise, so it looks genuine on its own.
 
-**Copy check.** `tamper/duplicates.py` targets this gap without any training. It looks for two places on the page with the same paper grain. On 120 fresh synthetic pages, adding it to the second model raised the share of copied pixels found from 3% to 25%, and tampered pages flagged from 67 to 70 of 88, with 0 of 32 clean pages flagged. It cannot help on clean digital exports, which have no grain.
+**Copy check.** `tamper/duplicates.py` targets this gap without any training. It looks for two places on the page with the same paper grain. On 120 fresh synthetic pages, adding it to the second model raised the share of copied pixels found from 3% to 21%, and tampered pages flagged from 67 to 68 of 88, with 0 of 32 clean pages flagged. It cannot help on clean digital exports, which have no grain.
 
 ## How it works
 
@@ -60,6 +60,15 @@ For OCR in the demo, also install [Tesseract](https://github.com/UB-Mannheim/tes
 The training defaults (512px crops, batch 4, full precision) are chosen for a 4 GB GTX 1650. If you see "CUDA out of memory", use `--batch 2 --accum 4`.
 
 Run the tests with `.venv\Scripts\python -m pytest`.
+
+## Use it on a website
+
+`web/` holds a version that runs fully in the visitor's browser, so no document is uploaded and no server is needed. `web/HANDOFF.md` explains how to add it to a page, and `web/samples/` has real results from the trained model, misses included. After training a new model, refresh the browser file:
+
+```powershell
+.venv\Scripts\python -m pip install onnx onnxscript onnxruntime
+.venv\Scripts\python -m tamper.export --model runs/v2/best.pt
+```
 
 ## Score real documents
 
