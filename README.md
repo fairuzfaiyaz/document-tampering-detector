@@ -6,25 +6,30 @@ Finds the parts of an invoice image that look edited, such as a changed date, am
 
 ## Results so far
 
-First run: 1,500 synthetic pages, 25 epochs on a GTX 1650 (about 70 minutes).
+Scores from the second run: 4,000 synthetic pages, 15 epochs on a GTX 1650 (about 90 minutes).
 
 | Test set | Method | Dice | IoU | Tampered pages flagged | Clean pages wrongly flagged |
 |---|---|---|---|---|---|
-| Same fonts as training | Error Level Analysis | 0.032 | 0.016 | 148/150 | 48/50 |
+| Same fonts as training | Error Level Analysis | 0.042 | 0.022 | 51/150 | 14/50 |
 | Same fonts as training | Local noise | 0.032 | 0.016 | 147/150 | 49/50 |
-| Same fonts as training | **TamperNet** | **0.632** | **0.462** | 122/150 | 7/50 |
-| New fonts, heavier compression | Error Level Analysis | 0.028 | 0.014 | 149/150 | 50/50 |
+| Same fonts as training | **TamperNet** | **0.613** | **0.442** | 118/150 | 6/50 |
+| New fonts, heavier compression | Error Level Analysis | 0.031 | 0.016 | 49/150 | 13/50 |
 | New fonts, heavier compression | Local noise | 0.029 | 0.015 | 148/150 | 50/50 |
-| New fonts, heavier compression | **TamperNet** | **0.621** | **0.450** | 118/150 | 7/50 |
+| New fonts, heavier compression | **TamperNet** | **0.630** | **0.460** | 121/150 | 6/50 |
 
-The baselines flag nearly every page, tampered or not, so they cannot tell the two apart. The model barely drops on unseen fonts. It still misses about one tampered page in five and wrongly flags 14% of clean ones.
+The baselines flag clean pages about as often as tampered ones, so they cannot tell the two apart. The model holds up on unseen fonts.
+
+**More data did not help.** The first run used 1,500 pages and scored a Dice of 0.632 and 0.621, which is effectively the same. The reason is one kind of edit: the model finds 49% to 77% of the pixels in retyped, spliced and erased fields, but only 1% to 8% of text copied from the same page. That text has the right font, ink and noise, so it looks genuine on its own.
+
+**Copy check.** `tamper/duplicates.py` targets this gap without any training. It looks for two places on the page with the same paper grain. On 120 fresh synthetic pages, adding it to the second model raised the share of copied pixels found from 3% to 25%, and tampered pages flagged from 67 to 70 of 88, with 0 of 32 clean pages flagged. It cannot help on clean digital exports, which have no grain.
 
 ## How it works
 
 1. **Data.** `tamper/generate.py` draws random invoices, simulates a scan or a digital export, then edits one to three fields. The edits are retyping, copy-move within the page, splicing from another document, and erasing. Each edit has an exact mask. Untouched pages go through the same final re-save, so compression alone does not give the answer away.
 2. **Model.** `tamper/model.py` is a U-Net on a pretrained ResNet-18 encoder. It sees the image plus a high-pass residual that brings out noise and compression differences.
 3. **Baselines.** `tamper/baseline.py` has two classic non-AI methods, Error Level Analysis and local noise, for an honest comparison.
-4. **Scoring.** `tamper/evaluate.py` picks every threshold on validation pages, then reports Dice, IoU and false alarms on two test sets. `test` looks like the training data. `test_shift` uses fonts never seen in training and heavier compression.
+4. **Copy check.** `tamper/duplicates.py` finds text copied within a page by its paper grain. It marks both the copy and its source, because it cannot tell which is which.
+5. **Scoring.** `tamper/evaluate.py` picks every threshold on validation pages, then reports Dice, IoU and false alarms on two test sets. `test` looks like the training data. `test_shift` uses fonts never seen in training and heavier compression.
 
 ## Set up on Windows
 

@@ -58,3 +58,18 @@ def test_metrics():
     c = Counter(0.5); c.add(m.astype(float), m)
     assert c.dice()[0] == c.iou()[0] == 1
     assert [r[:4] for r in regions(m.astype(np.float32), 0.5)] == [(10, 10, 30, 20)]
+
+
+def test_copied_patch_is_found_but_repeated_words_are_not():
+    import cv2
+    from tamper.duplicates import find_duplicates
+    rng = np.random.default_rng(3)
+    page = np.full((600, 800), 240, np.uint8)
+    for y in (100, 300):  # the same word twice, honestly printed
+        cv2.putText(page, "Total 1,250.00", (100, y), cv2.FONT_HERSHEY_SIMPLEX, 0.9, 30, 2, cv2.LINE_AA)
+    page = np.clip(page + rng.normal(0, 4, page.shape), 0, 255).astype(np.uint8)
+    rgb = np.repeat(page[..., None], 3, 2)
+    assert find_duplicates(rgb) == []
+    rgb[470:510, 400:650] = rgb[70:110, 95:345]
+    found = find_duplicates(rgb)
+    assert found and any(b[1] > 400 for b in found[0][:2])

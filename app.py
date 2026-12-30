@@ -11,6 +11,7 @@ import gradio as gr
 import numpy as np
 import pytesseract
 
+from tamper.duplicates import find_duplicates
 from tamper.evaluate import overlay
 from tamper.metrics import regions
 from tamper.predict import load_model, predict
@@ -36,13 +37,20 @@ def build(model, default_thr):
             raise gr.Error("Upload a document image first.")
         prob = predict(model, img)
         found = regions(prob, thr)
-        rows = [[i + 1, read_region(img, r[:4]), f"{r[4]:.0%}", f"{r[0]}, {r[1]}"] for i, r in enumerate(found)]
-        verdict = (f"### {len(found)} suspicious region{'s' if len(found) != 1 else ''} found" if found
-                   else "### No suspicious regions found")
-        return overlay(img, prob, np.zeros(prob.shape, np.uint8), thr), verdict, rows
+        rows = [["Edited", read_region(img, r[:4]), f"{r[4]:.0%}", f"{r[0]}, {r[1]}"] for r in found]
+        pic = overlay(img, prob, np.zeros(prob.shape, np.uint8), thr)
+        copies = find_duplicates(img)
+        for a, b, corr, _ in copies:
+            rows.append(["Copied pair", read_region(img, a), f"{corr:.0%}", f"{a[0]}, {a[1]} and {b[0]}, {b[1]}"])
+            for x0, y0, x1, y1 in (a, b):
+                cv2.rectangle(pic, (x0 - 4, y0 - 4), (x1 + 4, y1 + 4), (30, 90, 230), 2)
+        n = len(rows)
+        verdict = f"### {n} suspicious finding{'s' if n != 1 else ''}" if n else "### Nothing suspicious found"
+        return pic, verdict, rows
 
     with gr.Blocks(title="Document tampering detector") as demo:
-        gr.Markdown("# Document tampering detector\nUpload an invoice image. Areas that look edited are heated and boxed. "
+        gr.Markdown("# Document tampering detector\nUpload an invoice image. Areas that look edited are heated and boxed in red. "
+                    "Blue boxes mark two spots with the same paper grain, so one was probably copied from the other. "
                     "This is a research demo: a clean result does not prove a document is genuine.")
         with gr.Row():
             with gr.Column():
@@ -52,7 +60,7 @@ def build(model, default_thr):
             with gr.Column():
                 verdict = gr.Markdown()
                 out = gr.Image(label="Suspicious areas", format="png")
-                table = gr.Dataframe(headers=["#", "Text read by OCR", "Model score", "Position (x, y)"], label="Regions")
+                table = gr.Dataframe(headers=["Finding", "Text read by OCR", "Score", "Position (x, y)"], label="Findings")
         btn.click(analyse, [inp, thr], [out, verdict, table], api_name="analyse")
     return demo
 

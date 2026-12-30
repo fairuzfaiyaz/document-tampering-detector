@@ -14,9 +14,13 @@ import numpy as np
 
 from .baseline import BASELINES
 from .data import list_pairs, load_pair
+from .duplicates import duplicate_mask
 from .generate import EDITS
 from .metrics import Counter, regions
 from .predict import load_model, predict
+
+
+FULL = "TamperNet + copy check"
 
 
 def tune(fn, root):
@@ -74,7 +78,8 @@ def main():
     a.out = a.out or a.model.parent / "report"
     a.out.mkdir(parents=True, exist_ok=True)
     model, _ = load_model(a.model)
-    methods = {**BASELINES, "TamperNet": lambda img: predict(model, img)}
+    methods = {**BASELINES, "TamperNet": lambda img: predict(model, img),
+               FULL: lambda img: np.maximum(predict(model, img), duplicate_mask(img))}
     # Every method gets its threshold from the validation split, never from a test split.
     thr = {k: tune(fn, a.data / "val") for k, fn in methods.items()}
     results = {}
@@ -83,12 +88,12 @@ def main():
     for root in [a.data / "test", a.data / "test_shift", *a.extra]:
         for name, fn in methods.items():
             synthetic = root.parent == a.data
-            r, pages = score(fn, root, thr[name], by_edit=synthetic and name == "TamperNet")
+            r, pages = score(fn, root, thr[name], by_edit=synthetic and name in ("TamperNet", FULL))
             results[f"{root.name}/{name}"] = r
             b, o = r["tampered_pages_flagged"], r["clean_pages_flagged"]
             lines.append(f"| {root.name} | {name} | {r['dice']:.3f} | {r['iou']:.3f} | {b[0]}/{b[1]} | {o[0]}/{o[1]} |")
             print(lines[-1], flush=True)
-            if name == "TamperNet" and pages:
+            if name == FULL and pages:
                 # Worst, median and best page, so the failures are shown too.
                 for tag, (d, pair) in [("worst", pages[0]), ("median", pages[len(pages) // 2]), ("best", pages[-1])]:
                     img, mask = load_pair(*pair)
