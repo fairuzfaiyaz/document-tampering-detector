@@ -1,0 +1,66 @@
+"""Web demo: upload a document image and see which parts look altered.
+
+    python app.py --model runs/default/best.pt
+"""
+import argparse
+import os
+import shutil
+
+import cv2
+import gradio as gr
+import numpy as np
+import pytesseract
+
+from tamper.evaluate import overlay
+from tamper.metrics import regions
+from tamper.predict import load_model, predict
+
+WINDOWS_TESSERACT = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+if not shutil.which("tesseract") and os.path.exists(WINDOWS_TESSERACT):
+    pytesseract.pytesseract.tesseract_cmd = WINDOWS_TESSERACT
+
+
+def read_region(img, box):
+    x0, y0, x1, y1 = box
+    crop = img[max(0, y0 - 10):y1 + 10, max(0, x0 - 10):x1 + 10]
+    crop = cv2.resize(crop, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+    try:
+        return pytesseract.image_to_string(crop, config="--psm 6").strip() or "(no text read)"
+    except pytesseract.TesseractNotFoundError:
+        return "(install Tesseract to read text)"
+
+
+def build(model, default_thr):
+    def analyse(img, thr):
+        if img is None:
+            raise gr.Error("Upload a document image first.")
+        prob = predict(model, img)
+        found = regions(prob, thr)
+        rows = [[i + 1, read_region(img, r[:4]), f"{r[4]:.0%}", f"{r[0]}, {r[1]}"] for i, r in enumerate(found)]
+        verdict = (f"### {len(found)} suspicious region{'s' if len(found) != 1 else ''} found" if found
+                   else "### No suspicious regions found")
+        return overlay(img, prob, np.zeros(prob.shape, np.uint8), thr), verdict, rows
+
+    with gr.Blocks(title="Document tampering detector") as demo:
+        gr.Markdown("# Document tampering detector\nUpload an invoice image. Areas that look edited are heated and boxed. "
+                    "This is a research demo: a clean result does not prove a document is genuine.")
+        with gr.Row():
+            with gr.Column():
+                inp = gr.Image(type="numpy", image_mode="RGB", label="Document")
+                thr = gr.Slider(0.05, 0.95, default_thr, step=0.05, label="Threshold (lower flags more)")
+                btn = gr.Button("Check document", variant="primary")
+            with gr.Column():
+                verdict = gr.Markdown()
+                out = gr.Image(label="Suspicious areas", format="png")
+                table = gr.Dataframe(headers=["#", "Text read by OCR", "Model score", "Position (x, y)"], label="Regions")
+        btn.click(analyse, [inp, thr], [out, verdict, table], api_name="analyse")
+    return demo
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default="runs/default/best.pt")
+    ap.add_argument("--port", type=int, default=7860)
+    a = ap.parse_args()
+    net, ck = load_model(a.model)
+    build(net, ck["threshold"]).launch(server_name="127.0.0.1", server_port=a.port)

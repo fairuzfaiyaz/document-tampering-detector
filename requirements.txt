@@ -1,0 +1,7 @@
+# Install PyTorch first, see the README.
+numpy>=2.0
+pillow>=10
+opencv-python-headless>=4.10
+gradio>=6.0
+pytesseract>=0.3.13
+pytest>=8
