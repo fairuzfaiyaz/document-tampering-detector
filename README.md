@@ -4,6 +4,21 @@ Finds the parts of an invoice image that look edited, such as a changed date, am
 
 **Status:** early prototype. It is trained only on synthetic invoices and has not been tested on real tampered documents yet.
 
+## Results so far
+
+First run: 1,500 synthetic pages, 25 epochs on a GTX 1650 (about 70 minutes).
+
+| Test set | Method | Dice | IoU | Tampered pages flagged | Clean pages wrongly flagged |
+|---|---|---|---|---|---|
+| Same fonts as training | Error Level Analysis | 0.032 | 0.016 | 148/150 | 48/50 |
+| Same fonts as training | Local noise | 0.032 | 0.016 | 147/150 | 49/50 |
+| Same fonts as training | **TamperNet** | **0.632** | **0.462** | 122/150 | 7/50 |
+| New fonts, heavier compression | Error Level Analysis | 0.028 | 0.014 | 149/150 | 50/50 |
+| New fonts, heavier compression | Local noise | 0.029 | 0.015 | 148/150 | 50/50 |
+| New fonts, heavier compression | **TamperNet** | **0.621** | **0.450** | 118/150 | 7/50 |
+
+The baselines flag nearly every page, tampered or not, so they cannot tell the two apart. The model barely drops on unseen fonts. It still misses about one tampered page in five and wrongly flags 14% of clean ones.
+
 ## How it works
 
 1. **Data.** `tamper/generate.py` draws random invoices, simulates a scan or a digital export, then edits one to three fields. The edits are retyping, copy-move within the page, splicing from another document, and erasing. Each edit has an exact mask. Untouched pages go through the same final re-save, so compression alone does not give the answer away.

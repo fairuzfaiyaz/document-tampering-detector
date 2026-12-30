@@ -69,8 +69,9 @@ def main():
     ap.add_argument("--model", type=Path, default=Path("runs/default/best.pt"))
     ap.add_argument("--data", type=Path, default=Path("data"))
     ap.add_argument("--extra", type=Path, nargs="*", default=[], help="more folders with images/ and masks/")
-    ap.add_argument("--out", type=Path, default=Path("runs/default/report"))
+    ap.add_argument("--out", type=Path, default=None, help="default: a report folder next to the model")
     a = ap.parse_args()
+    a.out = a.out or a.model.parent / "report"
     a.out.mkdir(parents=True, exist_ok=True)
     model, _ = load_model(a.model)
     methods = {**BASELINES, "TamperNet": lambda img: predict(model, img)}

@@ -2,7 +2,7 @@
 import cv2
 import numpy as np
 
-GRID = np.round(np.arange(0.05, 1.0, 0.05), 2)
+GRID = np.array([*np.round(np.arange(0.05, 1.0, 0.05), 2), 0.97, 0.98, 0.99, 0.995])
 MIN_AREA = 60  # smaller blobs are ignored when deciding whether a page is suspicious
 
 

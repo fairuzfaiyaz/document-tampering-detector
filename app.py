@@ -47,7 +47,7 @@ def build(model, default_thr):
         with gr.Row():
             with gr.Column():
                 inp = gr.Image(type="numpy", image_mode="RGB", label="Document")
-                thr = gr.Slider(0.05, 0.95, default_thr, step=0.05, label="Threshold (lower flags more)")
+                thr = gr.Slider(0.05, 0.995, default_thr, step=0.005, label="Threshold (lower flags more)")
                 btn = gr.Button("Check document", variant="primary")
             with gr.Column():
                 verdict = gr.Markdown()

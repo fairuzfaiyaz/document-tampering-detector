@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import torch
+from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
 from torch.utils.data import DataLoader
 
 from .data import Crops, list_pairs, load_pair
@@ -38,6 +39,8 @@ def main():
     ap.add_argument("--batch", type=int, default=4)
     ap.add_argument("--accum", type=int, default=2, help="gradient accumulation steps")
     ap.add_argument("--crop", type=int, default=512)
+    ap.add_argument("--focus", type=float, default=0.5, help="share of crops from edited pages that aim at an edit")
+    ap.add_argument("--ema", type=float, default=0.995, help="weight averaging; 0 turns it off")
     ap.add_argument("--lr", type=float, default=4e-4)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--val-pages", type=int, default=None, help="use only the first N validation pages")
@@ -47,12 +50,14 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print("device:", torch.cuda.get_device_name() if device == "cuda" else "cpu (slow; no CUDA GPU found)")
     a.out.mkdir(parents=True, exist_ok=True)
-    dl = DataLoader(Crops(a.data / "train", a.crop), a.batch, shuffle=True, num_workers=a.workers,
+    dl = DataLoader(Crops(a.data / "train", a.crop, a.focus), a.batch, shuffle=True, num_workers=a.workers,
                     pin_memory=device == "cuda", drop_last=True, persistent_workers=a.workers > 0)
     steps = len(dl) // a.accum
     if steps == 0:
         raise SystemExit("Too few training pages for this --batch and --accum.")
     model = TamperNet().to(device)
+    # Averaging the weights over recent steps smooths the jumps in score between epochs.
+    ema = AveragedModel(model, multi_avg_fn=get_ema_multi_avg_fn(a.ema), use_buffers=True) if a.ema else None
     opt = torch.optim.AdamW(model.parameters(), a.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=steps * a.epochs, pct_start=0.1)
     best, log = -1.0, []
@@ -70,13 +75,16 @@ def main():
             if (i + 1) % a.accum == 0:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 opt.step(); opt.zero_grad(set_to_none=True); sched.step()
-        dice, iou, thr = validate(model, a.data / "val", a.val_pages)
+                if ema:
+                    ema.update_parameters(model)
+        final = ema.module if ema else model
+        dice, iou, thr = validate(final, a.data / "val", a.val_pages)
         log.append(dict(epoch=ep, loss=round(total / (steps * a.accum), 4), val_dice=round(dice, 4),
-                        val_iou=round(iou, 4), threshold=round(thr, 2), seconds=round(time.time() - t0)))
+                        val_iou=round(iou, 4), threshold=round(thr, 3), seconds=round(time.time() - t0)))
         print(log[-1], flush=True)
         if dice > best:
             best = dice
-            torch.save(dict(model=model.state_dict(), threshold=thr, epoch=ep, val_dice=dice), a.out / "best.pt")
+            torch.save(dict(model=final.state_dict(), threshold=thr, epoch=ep, val_dice=dice), a.out / "best.pt")
         with open(a.out / "log.csv", "w", newline="") as f:
             w = csv.DictWriter(f, log[0].keys()); w.writeheader(); w.writerows(log)
     print(f"best validation Dice {best:.3f}, saved to {a.out / 'best.pt'}")
